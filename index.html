@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>跳馬 着地ゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-deep:#0b1530;
+    --navy-mat:#12235a;
+    --mat-blue:#1c3fae;
+    --mat-blue-light:#2b56d6;
+    --chalk:#eef1ff;
+    --gold:#ffc857;
+    --gold-deep:#e0a52e;
+    --red-miss:#ff5b6a;
+    --green-ok:#5be0a0;
+    --line:#3a52a8;
+    --shadow-floor:#070c1e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:
+      radial-gradient(ellipse at 50% -10%, #1a2c6b 0%, var(--navy-deep) 55%),
+      var(--navy-deep);
+    color:var(--chalk);
+    font-family:'Noto Sans JP',sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow-x:hidden;
+  }
+  #app{
+    width:100%;
+    max-width:520px;
+    padding:18px 14px 26px;
+    position:relative;
+  }
+  .score-font{
+    font-family:'Teko',sans-serif;
+    font-weight:600;
+    letter-spacing:0.5px;
+  }
+
+  /* ---------- TITLE ---------- */
+  #titleScreen{
+    text-align:center;
+    padding:10px 6px 4px;
+  }
+  #titleScreen h1{
+    font-family:'Teko',sans-serif;
+    font-size:54px;
+    font-weight:700;
+    letter-spacing:2px;
+    margin:6px 0 2px;
+    line-height:1;
+    background:linear-gradient(90deg,#ffe9b0,var(--gold) 45%,#ffd97a);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  #titleScreen .sub{
+    font-size:13px;
+    letter-spacing:3px;
+    color:#8fa3e8;
+    margin-bottom:22px;
+  }
+  .tech-list{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    margin-top:8px;
+  }
+  .tech-card{
+    background:linear-gradient(135deg,var(--navy-mat),#0e1a44);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px 16px;
+    text-align:left;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    cursor:pointer;
+    transition:transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .tech-card:active{transform:scale(0.97);}
+  .tech-card:hover{border-color:var(--gold-deep); background:linear-gradient(135deg,#16266a,#0e1a44);}
+  .tech-card .name{
+    font-family:'Teko',sans-serif;
+    font-size:30px;
+    font-weight:700;
+    letter-spacing:1px;
+    color:var(--chalk);
+  }
+  .tech-card .name .dscore{
+    font-size:16px;
+    color:var(--gold);
+    margin-left:6px;
+    letter-spacing:0.5px;
+  }
+  .tech-card .desc{
+    font-size:11.5px;
+    color:#9db0e8;
+    margin-top:2px;
+    letter-spacing:0.5px;
+  }
+  .diff-dots{display:flex; gap:4px;}
+  .diff-dots span{
+    width:8px;height:8px;border-radius:50%;
+    background:#28356e;
+  }
+  .diff-dots span.on{background:var(--gold);}
+
+  .best-line{
+    margin-top:22px;
+    font-size:12px;
+    color:#7d90cf;
+    letter-spacing:1px;
+  }
+
+  /* ---------- GAME ---------- */
+  #gameScreen{display:none;}
+  #hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:2px 4px 10px;
+    font-size:12.5px;
+    color:#a9b8ec;
+    letter-spacing:0.5px;
+  }
+  #hud b{color:var(--gold); font-weight:700;}
+
+  #stage{
+    position:relative;
+    width:100%;
+    height:190px;
+    border-radius:16px;
+    overflow:hidden;
+    background:
+      linear-gradient(180deg, #16234f 0%, #101c44 62%, var(--shadow-floor) 100%);
+    border:1px solid var(--line);
+  }
+  #runway{
+    position:absolute; left:0; bottom:38px; width:100%; height:4px;
+    background:repeating-linear-gradient(90deg,#4863b8 0 14px, transparent 14px 26px);
+    opacity:0.55;
+  }
+  #floorShade{
+    position:absolute; left:0; bottom:0; width:100%; height:40px;
+    background:linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 100%);
+  }
+  #board{
+    position:absolute; bottom:36px; width:34px; height:9px;
+    background:linear-gradient(180deg,#c8d3ff,#8fa0e8);
+    border-radius:3px 3px 1px 1px;
+    box-shadow:0 3px 4px rgba(0,0,0,0.4);
+  }
+  #table{
+    position:absolute; bottom:44px; width:46px; height:26px;
+    background:linear-gradient(180deg,#3f5cc9,#233a92);
+    border-radius:4px 4px 2px 2px;
+    border-bottom:4px solid #16204f;
+  }
+  #mat{
+    position:absolute; bottom:0; height:38px;
+    background:
+      repeating-linear-gradient(90deg, #1657c9 0 22px, #1b62dd 22px 44px);
+    box-shadow: inset 0 6px 10px rgba(0,0,0,0.25);
+  }
+  #matEdge{
+    position:absolute; bottom:36px; height:3px;
+    background:#7f9bff;
+    opacity:0.5;
+  }
+
+  #athlete{
+    position:absolute;
+    width:26px; height:52px;
+    bottom:38px; left:14px;
+    transform-origin:50% 80%;
+    transition:none;
+    z-index:5;
+  }
+  #athlete .head{
+    position:absolute; top:0; left:7px; width:12px; height:12px;
+    background:#ffe0b8; border-radius:50%;
+  }
+  #athlete .torso{
+    position:absolute; top:11px; left:8px; width:10px; height:20px;
+    background:var(--chalk); border-radius:4px;
+  }
+  #athlete .armL, #athlete .armR{
+    position:absolute; top:12px; width:4px; height:16px; background:var(--chalk); border-radius:3px;
+    transform-origin:top center;
+  }
+  #athlete .armL{left:2px;}
+  #athlete .armR{left:20px;}
+  #athlete .legL, #athlete .legR{
+    position:absolute; top:29px; width:5px; height:20px; background:#dfe6ff; border-radius:3px;
+    transform-origin:top center;
+  }
+  #athlete .legL{left:6px;}
+  #athlete .legR{left:15px;}
+
+  /* running leg animation */
+  #athlete.running .legL{animation:runL 0.28s linear infinite;}
+  #athlete.running .legR{animation:runR 0.28s linear infinite;}
+  #athlete.running .armL{animation:armR2 0.28s linear infinite;}
+  #athlete.running .armR{animation:armL2 0.28s linear infinite;}
+  @keyframes runL{0%{transform:rotate(35deg)}50%{transform:rotate(-30deg)}100%{transform:rotate(35deg)}}
+  @keyframes runR{0%{transform:rotate(-30deg)}50%{transform:rotate(35deg)}100%{transform:rotate(-30deg)}}
+  @keyframes armL2{0%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}100%{transform:rotate(-30deg)}}
+  @keyframes armR2{0%{transform:rotate(30deg)}50%{transform:rotate(-30deg)}100%{transform:rotate(30deg)}}
+
+  #athlete.crouch .legL{transform:rotate(20deg);}
+  #athlete.crouch .legR{transform:rotate(-20deg);}
+  #athlete.crouch .armL{transform:rotate(-60deg);}
+  #athlete.crouch .armR{transform:rotate(60deg);}
+
+  #athlete.stick .armL{transform:rotate(-150deg);}
+  #athlete.stick .armR{transform:rotate(150deg);}
+  #athlete.stick .legL{transform:rotate(2deg);}
+  #athlete.stick .legR{transform:rotate(-2deg);}
+
+  #athlete.stepfwd{animation:stepfwd .4s ease-out forwards;}
+  @keyframes stepfwd{0%{transform:translateX(0) rotate(0)}40%{transform:translateX(10px) rotate(8deg)}100%{transform:translateX(6px) rotate(4deg)}}
+  #athlete.stepfwd .legR{transform:rotate(35deg);}
+  #athlete.stepfwd .armL{transform:rotate(-100deg);}
+  #athlete.stepfwd .armR{transform:rotate(90deg);}
+
+  #athlete.stepback{animation:stepback .4s ease-out forwards;}
+  @keyframes stepback{0%{transform:translateX(0) rotate(0)}40%{transform:translateX(-10px) rotate(-8deg)}100%{transform:translateX(-6px) rotate(-4deg)}}
+  #athlete.stepback .legL{transform:rotate(-35deg);}
+  #athlete.stepback .armL{transform:rotate(-90deg);}
+  #athlete.stepback .armR{transform:rotate(100deg);}
+
+  #athlete.sit{animation:sitdown .45s ease-in forwards;}
+  @keyframes sitdown{
+    0%{transform:translateY(0) rotate(0)}
+    60%{transform:translateY(14px) rotate(-6deg)}
+    100%{transform:translateY(18px) rotate(-4deg)}
+  }
+  #athlete.sit .legL{transform:rotate(70deg);}
+  #athlete.sit .legR{transform:rotate(-70deg);}
+  #athlete.sit .armL{transform:rotate(-40deg);}
+  #athlete.sit .armR{transform:rotate(40deg);}
+
+  #athlete.flying{transition:left linear, bottom linear;}
+
+  #instruction{
+    text-align:center;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:1px;
+    margin:14px 0 10px;
+    min-height:20px;
+    color:var(--chalk);
+  }
+  #instruction.warn{color:var(--red-miss);}
+  #instruction.great{color:var(--gold);}
+
+  /* ---------- TIMING BAR ---------- */
+  #timingWrap{height:34px; margin-bottom:6px; display:flex; align-items:center;}
+  #timingBar{
+    position:relative;
+    width:100%;
+    height:14px;
+    background:#0d1740;
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    visibility:hidden;
+  }
+  #timingBar.show{visibility:visible;}
+  .zone{
+    position:absolute; top:0; height:100%;
+    background:linear-gradient(90deg, rgba(255,200,87,0.18), rgba(255,200,87,0.55), rgba(255,200,87,0.18));
+    border-left:2px solid var(--gold);
+    border-right:2px solid var(--gold);
+  }
+  .needle{
+    position:absolute; top:-3px; width:4px; height:20px;
+    background:var(--chalk);
+    border-radius:2px;
+    box-shadow:0 0 6px rgba(255,255,255,0.8);
+  }
+
+  #tapBtn{
+    width:100%;
+    padding:16px 0;
+    font-family:'Teko',sans-serif;
+    font-size:26px;
+    font-weight:700;
+    letter-spacing:3px;
+    color:var(--navy-deep);
+    background:linear-gradient(180deg,var(--gold),var(--gold-deep));
+    border:none;
+    border-radius:14px;
+    box-shadow:0 6px 0 #a97614, 0 10px 16px rgba(0,0,0,0.35);
+    cursor:pointer;
+    margin-top:4px;
+    transition:transform .06s ease, box-shadow .06s ease;
+  }
+  #tapBtn:active{
+    transform:translateY(5px);
+    box-shadow:0 1px 0 #a97614, 0 4px 8px rgba(0,0,0,0.3);
+  }
+  #tapBtn:disabled{opacity:0.4; box-shadow:none; cursor:default;}
+
+  #judgeFlash{
+    position:absolute;
+    top:8px; left:50%; transform:translateX(-50%) scale(0.8);
+    font-family:'Teko',sans-serif;
+    font-size:22px;
+    font-weight:700;
+    padding:3px 14px;
+    border-radius:8px;
+    opacity:0;
+    pointer-events:none;
+    letter-spacing:2px;
+    z-index:10;
+  }
+  #judgeFlash.show{animation:flashPop .55s ease-out forwards;}
+  @keyframes flashPop{
+    0%{opacity:0; transform:translateX(-50%) scale(0.6);}
+    25%{opacity:1; transform:translateX(-50%) scale(1.08);}
+    70%{opacity:1; transform:translateX(-50%) scale(1);}
+    100%{opacity:0; transform:translateX(-50%) scale(1);}
+  }
+
+  /* ---------- RESULT ---------- */
+  #resultScreen{display:none; text-align:center; padding:8px 4px 4px;}
+  #resultTitle{
+    font-family:'Teko',sans-serif;
+    font-size:44px;
+    font-weight:700;
+    letter-spacing:2px;
+    margin:10px 0 0;
+  }
+  .result-sub{
+    font-size:13px;
+    color:#a9b8ec;
+    margin-bottom:16px;
+    letter-spacing:1px;
+  }
+  .score-big{
+    font-family:'Teko',sans-serif;
+    font-size:70px;
+    font-weight:700;
+    line-height:1;
+    color:var(--gold);
+    margin:4px 0;
+  }
+  .scorecard{
+    background:var(--navy-mat);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px 6px;
+    margin:16px 0 10px;
+  }
+  .sc-row{display:flex; justify-content:space-around;}
+  .sc-cell{flex:1; text-align:center; border-right:1px solid var(--line);}
+  .sc-cell:last-child{border-right:none;}
+  .sc-label{font-size:11px; color:#8fa3e8; letter-spacing:2px; margin-bottom:4px;}
+  .sc-val{font-family:'Teko',sans-serif; font-size:28px; font-weight:600; color:var(--chalk);}
+  .sc-val.sc-plus{color:var(--gold);}
+  .sc-val.sc-minus{color:var(--red-miss);}
+
+  .deduct-list{
+    text-align:left;
+    background:rgba(255,255,255,0.03);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px 14px;
+    margin-bottom:16px;
+    font-size:12px;
+    color:#b7c3ee;
+    line-height:1.9;
+    min-height:20px;
+  }
+  .deduct-list .dl-title{
+    font-size:10.5px;
+    letter-spacing:2px;
+    color:#7d90cf;
+    margin-bottom:4px;
+  }
+  .deduct-list .dl-item{display:flex; justify-content:space-between; gap:8px;}
+  .deduct-list .dl-item .dl-tag{color:var(--red-miss); font-family:'Teko',sans-serif; font-size:14px;}
+  .deduct-list .dl-empty{color:var(--green-ok);}
+  .sb-badge{
+    display:inline-block;
+    margin-top:2px;
+    padding:4px 14px;
+    background:linear-gradient(90deg,var(--gold),#ffe9b0);
+    color:#3a2600;
+    font-family:'Teko',sans-serif;
+    font-weight:700;
+    font-size:16px;
+    letter-spacing:2px;
+    border-radius:20px;
+  }
+  #resultBtns{display:flex; gap:10px; margin-top:6px;}
+  #resultBtns button{
+    flex:1;
+    padding:13px 0;
+    font-family:'Noto Sans JP',sans-serif;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:1px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--navy-mat);
+    color:var(--chalk);
+    cursor:pointer;
+  }
+  #retryBtn{background:linear-gradient(180deg,var(--gold),var(--gold-deep)); color:var(--navy-deep); border:none;}
+  #resultBtns button:active{transform:scale(0.97);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TITLE -->
+  <div id="titleScreen">
+    <div class="sub">VAULT LANDING TRAINER</div>
+    <h1>跳馬 着地ゲーム</h1>
+    <div style="font-size:12.5px; color:#9db0e8; margin-bottom:18px;">技を選んでタップでチャレンジ</div>
+    <div class="tech-list" id="techList"></div>
+    <div class="best-line" id="bestLine"></div>
+  </div>
+
+  <!-- GAME -->
+  <div id="gameScreen">
+    <div id="hud">
+      <div>技：<b id="techNameHud">-</b></div>
+      <div>試技 <b id="attemptCount">1</b></div>
+      <div>ベスト <b id="bestScoreHud">0</b></div>
+    </div>
+    <div id="stage">
+      <div id="runway"></div>
+      <div id="board"></div>
+      <div id="table"></div>
+      <div id="matEdge"></div>
+      <div id="mat"></div>
+      <div id="athlete">
+        <div class="head"></div>
+        <div class="torso"></div>
+        <div class="armL"></div>
+        <div class="armR"></div>
+        <div class="legL"></div>
+        <div class="legR"></div>
+      </div>
+      <div id="judgeFlash"></div>
+    </div>
+    <div id="instruction">タップして助走開始</div>
+    <div id="timingWrap">
+      <div id="timingBar"><div class="zone" id="zone"></div><div class="needle" id="needle"></div></div>
+    </div>
+    <button id="tapBtn">TAP</button>
+  </div>
+
+  <!-- RESULT -->
+  <div id="resultScreen">
+    <div class="sub" id="resultTag">RESULT</div>
+    <div id="resultTitle">-</div>
+    <div id="techUsed" class="result-sub"></div>
+    <div class="score-big" id="scoreBig">0.000</div>
+    <div id="sbBadgeWrap"></div>
+
+    <div class="scorecard">
+      <div class="sc-row">
+        <div class="sc-cell"><div class="sc-label">D</div><div class="sc-val" id="dVal">-</div></div>
+        <div class="sc-cell"><div class="sc-label">E</div><div class="sc-val" id="eVal">-</div></div>
+        <div class="sc-cell"><div class="sc-label">SB</div><div class="sc-val sc-plus" id="sbVal">-</div></div>
+        <div class="sc-cell"><div class="sc-label">ND</div><div class="sc-val sc-minus" id="ndVal">-</div></div>
+      </div>
+    </div>
+
+    <div class="deduct-list" id="deductList"></div>
+
+    <div id="resultBtns">
+      <button id="menuBtn">技選択に戻る</button>
+      <button id="retryBtn">もう一度</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const TECHS = [
+    { name:"ドリックス", desc:"基本の伸身系。タイミング窓は広め", diff:1, dScore:4.8,
+      runDur:1500, flightDur:950, landDur:520,
+      runZone:0.16, flightZone:0.15, landZone:0.11 },
+    { name:"ロペス", desc:"ひねりが入る中級技。やや速い", diff:2, dScore:5.2,
+      runDur:1300, flightDur:820, landDur:430,
+      runZone:0.12, flightZone:0.11, landZone:0.085 },
+    { name:"ヨネクラ", desc:"高難度。窓が非常に狭くシビア", diff:3, dScore:5.6,
+      runDur:1100, flightDur:700, landDur:340,
+      runZone:0.09, flightZone:0.08, landZone:0.06 },
+  ];
+
+  let bestScore = 0;
+  let attemptCount = 1;
+  let currentTech = null;
+
+  const titleScreen = document.getElementById('titleScreen');
+  const gameScreen = document.getElementById('gameScreen');
+  const resultScreen = document.getElementById('resultScreen');
+  const techList = document.getElementById('techList');
+  const bestLine = document.getElementById('bestLine');
+  const instruction = document.getElementById('instruction');
+  const athlete = document.getElementById('athlete');
+  const stage = document.getElementById('stage');
+  const board = document.getElementById('board');
+  const table = document.getElementById('table');
+  const mat = document.getElementById('mat');
+  const matEdge = document.getElementById('matEdge');
+  const timingBar = document.getElementById('timingBar');
+  const zoneEl = document.getElementById('zone');
+  const needleEl = document.getElementById('needle');
+  const tapBtn = document.getElementById('tapBtn');
+  const judgeFlash = document.getElementById('judgeFlash');
+  const techNameHud = document.getElementById('techNameHud');
+  const attemptCountEl = document.getElementById('attemptCount');
+  const bestScoreHud = document.getElementById('bestScoreHud');
+
+  // layout positions (px within stage, stage width assumed ~ container width)
+  function layoutStage(){
+    const w = stage.clientWidth;
+    const boardX = w*0.46;
+    const tableX = w*0.55;
+    const matX = w*0.62;
+    board.style.left = boardX+'px';
+    table.style.left = tableX+'px';
+    mat.style.left = matX+'px';
+    mat.style.width = (w - matX)+'px';
+    matEdge.style.left = matX+'px';
+    matEdge.style.width = (w-matX)+'px';
+    return {boardX, tableX, matX, w};
+  }
+  let geo = layoutStage();
+  window.addEventListener('resize', ()=>{ geo = layoutStage(); });
+
+  // build title cards
+  TECHS.forEach(t=>{
+    const card = document.createElement('div');
+    card.className='tech-card';
+    card.innerHTML = `
+      <div>
+        <div class="name">${t.name} <span class="dscore">D${t.dScore.toFixed(1)}</span></div>
+        <div class="desc">${t.desc}</div>
+      </div>
+      <div class="diff-dots">
+        ${[1,2,3].map(i=>`<span class="${i<=t.diff?'on':''}"></span>`).join('')}
+      </div>
+    `;
+    card.addEventListener('click', ()=>startTechnique(t));
+    techList.appendChild(card);
+  });
+
+  function refreshBestLine(){
+    bestLine.textContent = bestScore>0 ? `これまでのベストスコア：${bestScore.toFixed(3)}` : '';
+    bestScoreHud.textContent = bestScore>0 ? bestScore.toFixed(3) : '0.000';
+  }
+  refreshBestLine();
+
+  function startTechnique(t){
+    currentTech = t;
+    attemptCount = 1;
+    techNameHud.textContent = t.name;
+    titleScreen.style.display='none';
+    resultScreen.style.display='none';
+    gameScreen.style.display='block';
+    geo = layoutStage();
+    resetAttempt();
+  }
+
+  function goToMenu(){
+    gameScreen.style.display='none';
+    resultScreen.style.display='none';
+    titleScreen.style.display='block';
+    refreshBestLine();
+  }
+
+  // ---- state ----
+  let phase = 'idle'; // idle, running, flight, landing, done
+  let phaseStart = 0;
+  let rafId = null;
+  let scores = {takeoff:null, flight:null, landing:null};
+  let lastLandError = 0; // signed error of landing tap for step direction
+  let landNorm = 0; // normalized landing error magnitude (for ND / out-of-zone check)
+  let isTripFail = false; // true if athlete tripped before/at the board
+
+  function resetAttempt(){
+    phase='idle';
+    scores = {takeoff:null, flight:null, landing:null};
+    landNorm = 0;
+    isTripFail = false;
+    instruction.className='';
+    instruction.textContent = 'タップして助走開始';
+    timingBar.classList.remove('show');
+    tapBtn.disabled = false;
+    attemptCountEl.textContent = attemptCount;
+    athlete.className='';
+    athlete.style.left = '14px';
+    athlete.style.bottom = '38px';
+    athlete.style.transform = 'rotate(0deg)';
+  }
+
+  function setInstruction(text, cls){
+    instruction.className = cls||'';
+    instruction.textContent = text;
+  }
+
+  function flashJudge(text, color){
+    judgeFlash.textContent = text;
+    judgeFlash.style.color = color;
+    judgeFlash.style.background = 'rgba(10,16,40,0.85)';
+    judgeFlash.style.border = '1px solid '+color;
+    judgeFlash.classList.remove('show');
+    void judgeFlash.offsetWidth;
+    judgeFlash.classList.add('show');
+  }
+
+  tapBtn.addEventListener('click', onTap);
+  stage.addEventListener('click', onTap);
+
+  function onTap(){
+    if(phase==='idle'){
+      beginRun();
+    } else if(phase==='running'){
+      judgeTakeoff();
+    } else if(phase==='flight'){
+      judgeFlightPrep();
+    } else if(phase==='landing'){
+      judgeLanding();
+    }
+  }
+
+  // ---------- PHASE 1: RUN -> TAKEOFF ----------
+  function beginRun(){
+    phase='running';
+    phaseStart = performance.now();
+    setInstruction('タイミングを見て「踏切」でタップ！');
+    athlete.className='running';
+    timingBar.classList.add('show');
+    const zoneW = currentTech.runZone;
+    const zoneCenter = 0.86; // near board
+    setZone(zoneCenter, zoneW);
+    runLoop();
+  }
+
+  function setZone(center, width){
+    const left = Math.max(0, (center-width/2))*100;
+    const w = width*100;
+    zoneEl.style.left = left+'%';
+    zoneEl.style.width = w+'%';
+  }
+
+  function runLoop(){
+    const dur = currentTech.runDur;
+    function step(now){
+      if(phase!=='running') return;
+      let t = (now - phaseStart)/dur;
+      if(t>1){
+        // missed the window entirely -> forced bad takeoff
+        t=1;
+        resolveTakeoff(1, true);
+        return;
+      }
+      needleEl.style.left = (t*100)+'%';
+      // move athlete from start to board position
+      const startX = 14;
+      const targetX = geo.boardX - 10;
+      const x = startX + (targetX-startX)*t;
+      athlete.style.left = x+'px';
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function judgeTakeoff(){
+    if(phase!=='running') return;
+    const now = performance.now();
+    const t = Math.min(1, (now - phaseStart)/currentTech.runDur);
+    resolveTakeoff(t, false);
+  }
+
+  function resolveTakeoff(t, timedOut){
+    cancelAnimationFrame(rafId);
+    phase='transition';
+    const center = 0.86;
+    const err = t - center; // negative = early(before board), positive = late
+    const halfWin = currentTech.runZone/2;
+    const norm = Math.min(1, Math.abs(err)/halfWin); // 0 perfect .. 1+ bad
+    const acc = Math.max(0, Math.round(100 - norm*100));
+    scores.takeoff = acc;
+
+    if(timedOut || norm>2.2){
+      // totally missed the board -> trip, end attempt early
+      isTripFail = true;
+      flashJudge('踏切失敗','#ff5b6a');
+      athlete.className='stepfwd';
+      timingBar.classList.remove('show');
+      setInstruction('踏切のタイミングが合わず、つまずいた…','warn');
+      scores.flight = 0;
+      scores.landing = 0;
+      setTimeout(showResult, 700);
+      return;
+    }
+
+    if(acc>=85) flashJudge('GOOD TAKEOFF','#5be0a0');
+    else if(acc>=55) flashJudge('TAKEOFF','#ffc857');
+    else flashJudge('LATE!','#ff5b6a');
+
+    athlete.className='crouch';
+    setTimeout(beginFlight, 260);
+  }
+
+  // ---------- PHASE 2: FLIGHT ----------
+  function beginFlight(){
+    phase='flight';
+    phaseStart = performance.now();
+    setInstruction('回転しながら「着地準備」でタップ！');
+    athlete.className='flying';
+    const zoneW = currentTech.flightZone;
+    const zoneCenter = 0.55;
+    setZone(zoneCenter, zoneW);
+    needleEl.style.left='0%';
+
+    const startX = geo.boardX - 10;
+    const endX = geo.matX + 20;
+    const startBottom = 38;
+    const peakBottom = 120;
+    const endBottom = 38;
+    const dur = currentTech.flightDur;
+    const startTime = performance.now();
+
+    function step(now){
+      if(phase!=='flight') return;
+      let t=(now-startTime)/dur;
+      if(t>1){
+        t=1;
+        resolveFlight(1, true);
+        return;
+      }
+      needleEl.style.left=(t*100)+'%';
+      const x = startX + (endX-startX)*t;
+      const arc = Math.sin(Math.PI*t); // 0->1->0
+      const bottom = startBottom + (peakBottom-startBottom)*arc;
+      const rot = 360*Math.min(1,t*1.15); // somersault rotation
+      athlete.style.left = x+'px';
+      athlete.style.bottom = bottom+'px';
+      athlete.style.transform = 'rotate('+rot+'deg)';
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function judgeFlightPrep(){
+    if(phase!=='flight') return;
+    const now = performance.now();
+    const t = Math.min(1,(now-phaseStart)/currentTech.flightDur);
+    resolveFlight(t,false);
+  }
+
+  function resolveFlight(t, timedOut){
+    cancelAnimationFrame(rafId);
+    phase='transition2';
+    const center=0.55;
+    const err = t-center;
+    const halfWin = currentTech.flightZone/2;
+    const norm = Math.min(1, Math.abs(err)/halfWin);
+    const acc = Math.max(0, Math.round(100-norm*100));
+    scores.flight = acc;
+
+    if(acc>=85) flashJudge('NICE SPIN','#5be0a0');
+    else if(acc>=55) flashJudge('OK','#ffc857');
+    else flashJudge('遅れ気味','#ff5b6a');
+
+    // snap rotation to upright-ish heading into landing
+    athlete.style.transform = 'rotate(360deg)';
+    setTimeout(beginLanding, 180);
+  }
+
+  // ---------- PHASE 3: LANDING ----------
+  function beginLanding(){
+    phase='landing';
+    phaseStart = performance.now();
+    setInstruction('マットに着地するタイミングでタップ！(SB)','great');
+    const zoneW = currentTech.landZone;
+    const zoneCenter = 0.9;
+    setZone(zoneCenter, zoneW);
+    needleEl.style.left='0%';
+
+    const startX = parseFloat(athlete.style.left);
+    const endX = geo.matX + 20;
+    const startBottom = 38 + (120-38)*Math.sin(Math.PI*0.999); // near ~38, already low
+    const dur = currentTech.landDur;
+    const startTime = performance.now();
+    const fromBottom = parseFloat(athlete.style.bottom)||60;
+
+    function step(now){
+      if(phase!=='landing') return;
+      let t=(now-startTime)/dur;
+      if(t>1){
+        t=1;
+        resolveLanding(1, true);
+        return;
+      }
+      needleEl.style.left=(t*100)+'%';
+      const x = startX + (endX-startX)*t;
+      const bottom = fromBottom + (38-fromBottom)*t;
+      athlete.style.left=x+'px';
+      athlete.style.bottom=bottom+'px';
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function judgeLanding(){
+    if(phase!=='landing') return;
+    const now = performance.now();
+    const t = Math.min(1,(now-phaseStart)/currentTech.landDur);
+    resolveLanding(t,false);
+  }
+
+  function resolveLanding(t, timedOut){
+    cancelAnimationFrame(rafId);
+    phase='done';
+    timingBar.classList.remove('show');
+    const center=0.9;
+    const err = t-center; // negative=early(back), positive=late(forward)
+    lastLandError = err;
+    const halfWin = currentTech.landZone/2;
+    const norm = Math.min(1.6, Math.abs(err)/halfWin);
+    landNorm = norm;
+    const acc = Math.max(0, Math.round(100-norm*90));
+    scores.landing = acc;
+
+    athlete.style.left = (geo.matX+20)+'px';
+    athlete.style.bottom = '38px';
+    athlete.style.transform = 'rotate(360deg)';
+
+    const overall = Math.round(scores.takeoff*0.3 + scores.flight*0.3 + scores.landing*0.4);
+
+    if(overall>=90){
+      flashJudge('STICK!! SB','#ffc857');
+      athlete.className='stick';
+      setInstruction('ノーステップ！ ビタ止め成功！','great');
+    } else if(overall>=75){
+      if(err>0){ athlete.className='stepfwd'; setInstruction('小さく前に一歩', ''); }
+      else { athlete.className='stepback'; setInstruction('小さく後ろに一歩', ''); }
+    } else if(overall>=55){
+      if(err>0){ athlete.className='stepfwd'; setInstruction('大きく前へステップ…', 'warn'); }
+      else { athlete.className='stepback'; setInstruction('大きく後ろへステップ…', 'warn'); }
+    } else {
+      athlete.className='sit';
+      setInstruction('尻もちをついてしまった…', 'warn');
+    }
+
+    tapBtn.disabled = true;
+    setTimeout(showResult, 900);
+  }
+
+  // ---------- RESULT (D / E / SB / ND scoring) ----------
+  const resultTitle = document.getElementById('resultTitle');
+  const scoreBig = document.getElementById('scoreBig');
+  const sbBadgeWrap = document.getElementById('sbBadgeWrap');
+  const dVal = document.getElementById('dVal');
+  const eVal = document.getElementById('eVal');
+  const sbVal = document.getElementById('sbVal');
+  const ndVal = document.getElementById('ndVal');
+  const deductList = document.getElementById('deductList');
+  const techUsed = document.getElementById('techUsed');
+
+  // deduction tables: [minAcc, deduction, label]
+  const TAKEOFF_TABLE = [
+    [90, 0,   ''],
+    [75, 0.1, '踏切がやや浅い'],
+    [55, 0.2, '踏切のタイミングが乱れた'],
+    [0,  0.3, '踏切位置が大きくずれた'],
+  ];
+  const FLIGHT_TABLE = [
+    [90, 0,   ''],
+    [75, 0.1, '空中姿勢がやや乱れた'],
+    [55, 0.2, '回転のタイミングが合わなかった'],
+    [0,  0.3, '着地準備が大きく遅れた'],
+  ];
+  const LAND_TABLE = [
+    [90, 0,   ''],
+    [75, 0.1, '着地に小さな一歩'],
+    [55, 0.3, '着地に大きな一歩'],
+    [0,  1.0, '尻もちをついた'],
+  ];
+
+  function lookupDeduction(acc, table){
+    for(const row of table){
+      if(acc >= row[0]) return {ded: row[1], label: row[2]};
+    }
+    return {ded: table[table.length-1][1], label: table[table.length-1][2]};
+  }
+
+  function fmt(n, digits){
+    return n.toFixed(digits);
+  }
+
+  function showResult(){
+    gameScreen.style.display='none';
+    resultScreen.style.display='block';
+
+    const D = currentTech.dScore;
+    const takeoffD = lookupDeduction(scores.takeoff||0, TAKEOFF_TABLE);
+    const flightD  = lookupDeduction(scores.flight||0, FLIGHT_TABLE);
+    let landD;
+    if(isTripFail){
+      landD = {ded:1.0, label:'踏切失敗による転倒'};
+    } else {
+      landD = lookupDeduction(scores.landing||0, LAND_TABLE);
+    }
+
+    const totalDeduction = takeoffD.ded + flightD.ded + landD.ded;
+    const allPerfect = !isTripFail && (scores.takeoff||0)>=90 && (scores.flight||0)>=90 && (scores.landing||0)>=90;
+    const E = allPerfect ? 9.5 : Math.max(0, 10 - totalDeduction);
+
+    const sbEligible = !isTripFail && landD.ded===0;
+    const SB = sbEligible ? 0.1 : 0;
+
+    let ND = 0;
+    let ndLabel = '';
+    if(isTripFail){
+      ND = 0.3; ndLabel = '演技が成立せず(転倒)';
+    } else if(landNorm >= 1.3){
+      ND = 0.3; ndLabel = '着地位置が規定エリア外(ND)';
+    }
+
+    const total = Math.max(0, D + E + SB - ND);
+    if(total > bestScore) bestScore = total;
+
+    techUsed.textContent = currentTech.name+'（D'+D.toFixed(1)+'） ／ 試技 '+attemptCount;
+    scoreBig.textContent = fmt(total,3);
+
+    let title, color;
+    if(isTripFail || landD.ded>=1.0){ title='FALL'; color='var(--red-miss)'; }
+    else if(landD.ded===0){ title='STICK LANDING'; color='var(--gold)'; }
+    else if(landD.ded<=0.1){ title='GOOD'; color='var(--green-ok)'; }
+    else { title='STEP OUT'; color='#ffc857'; }
+    resultTitle.textContent = title;
+    resultTitle.style.color = color;
+
+    sbBadgeWrap.innerHTML = SB>0 ? '<span class="sb-badge">STICK BONUS +0.1</span>' : '';
+
+    dVal.textContent = D.toFixed(1);
+    eVal.textContent = fmt(E,3);
+    sbVal.textContent = SB>0 ? '+'+fmt(SB,3) : '-';
+    ndVal.textContent = ND>0 ? '-'+fmt(ND,3) : '-';
+
+    const items = [];
+    if(takeoffD.ded>0) items.push({tag:'-'+fmt(takeoffD.ded,1), label:takeoffD.label});
+    if(flightD.ded>0)  items.push({tag:'-'+fmt(flightD.ded,1), label:flightD.label});
+    if(landD.ded>0)    items.push({tag:'-'+fmt(landD.ded,1), label:landD.label});
+    if(ND>0)           items.push({tag:'-'+fmt(ND,1)+' ND', label:ndLabel});
+
+    if(items.length===0){
+      const note = allPerfect
+        ? '減点なし。ただしEスコアは技術的完成度の基準により9.500が上限です。'
+        : '減点なし。完璧な実施です。';
+      deductList.innerHTML = '<div class="dl-title">審判講評</div><div class="dl-empty">'+note+'</div>';
+    } else {
+      deductList.innerHTML = '<div class="dl-title">減点内訳</div>' +
+        items.map(it=>`<div class="dl-item"><span>${it.label}</span><span class="dl-tag">${it.tag}</span></div>`).join('');
+    }
+
+    refreshBestLine();
+  }
+
+  document.getElementById('retryBtn').addEventListener('click', ()=>{
+    attemptCount++;
+    resultScreen.style.display='none';
+    gameScreen.style.display='block';
+    geo = layoutStage();
+    resetAttempt();
+  });
+  document.getElementById('menuBtn').addEventListener('click', goToMenu);
+
+})();
+</script>
+</body>
+</html>
