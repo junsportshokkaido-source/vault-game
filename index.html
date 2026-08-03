@@ -651,6 +651,41 @@
   }
   #retryBtn{background:linear-gradient(180deg,var(--gold),var(--gold-deep)); color:var(--navy-deep); border:none;}
   #resultBtns button:active{transform:scale(0.97);}
+
+  /* ---------- GLOBAL TOP 10 ---------- */
+  .player-box,.leaderboard-box{
+    margin-top:16px;
+    background:linear-gradient(135deg,var(--navy-mat),#0e1a44);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px 14px;
+    text-align:left;
+  }
+  .player-row{display:flex;gap:8px;align-items:center;}
+  .player-row input{
+    flex:1;min-width:0;padding:10px 11px;border-radius:10px;
+    border:1px solid #5269bd;background:#0b1530;color:var(--chalk);
+    font:700 13px 'Noto Sans JP',sans-serif;
+  }
+  .player-row button,.leaderboard-refresh{
+    padding:10px 12px;border:none;border-radius:10px;
+    background:linear-gradient(180deg,var(--gold),var(--gold-deep));
+    color:var(--navy-deep);font-weight:900;cursor:pointer;
+  }
+  .player-caption,.leaderboard-note{font-size:10.5px;color:#8294d1;margin-top:7px;line-height:1.5;}
+  .leaderboard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+  .leaderboard-title{font-family:'Teko',sans-serif;font-size:24px;letter-spacing:1.5px;color:var(--gold);}
+  .leaderboard-refresh{padding:6px 10px;font-size:11px;background:#1a2c6b;color:var(--chalk);border:1px solid var(--line);}
+  .ranking-list{display:flex;flex-direction:column;gap:5px;}
+  .ranking-row{display:grid;grid-template-columns:28px 1fr 64px;gap:7px;align-items:center;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,0.035);font-size:12px;}
+  .ranking-row.me{outline:1px solid var(--gold);background:rgba(255,200,87,0.10);}
+  .ranking-rank{font-family:'Teko',sans-serif;font-size:20px;color:#aebdf4;text-align:center;}
+  .ranking-name{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ranking-skill{font-size:10px;color:#8294d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+  .ranking-score{font-family:'Teko',sans-serif;font-size:22px;color:var(--gold);text-align:right;}
+  .ranking-empty{padding:12px;text-align:center;color:#8294d1;font-size:12px;}
+  .sync-status{margin-top:8px;font-size:11px;color:#8fa3e8;text-align:center;min-height:16px;}
+
 </style>
 </head>
 <body>
@@ -663,6 +698,23 @@
     <div style="font-size:12.5px; color:#9db0e8; margin-bottom:18px;">技を選んでタップでチャレンジ</div>
     <div class="tech-list" id="techList"></div>
     <div class="best-line" id="bestLine"></div>
+
+    <div class="player-box">
+      <div class="player-row">
+        <input id="playerNameInput" type="text" maxlength="16" placeholder="プレイヤー名" aria-label="ランキングに登録する名前">
+        <button id="savePlayerNameBtn" type="button">保存</button>
+      </div>
+      <div class="player-caption">全技共通・1人につき自己ベスト1件を登録します。</div>
+    </div>
+    <div class="leaderboard-box">
+      <div class="leaderboard-head">
+        <div class="leaderboard-title">WORLD TOP 10</div>
+        <button class="leaderboard-refresh" id="refreshRankingBtn" type="button">更新</button>
+      </div>
+      <div id="rankingList" class="ranking-list"><div class="ranking-empty">ランキングを読み込み中...</div></div>
+      <div id="rankingStatus" class="sync-status"></div>
+    </div>
+
   </div>
 
   <!-- GAME -->
@@ -757,6 +809,18 @@
 
 <script>
 (function(){
+
+  // Supabase設定：プロジェクト作成後に2か所を書き換えてください。
+  const SUPABASE_URL = 'https://ooftgejxficdjntkpsou.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_wH2cLUadJKD3WQNk5uFWaA_MZVz9KV9';
+  const LEADERBOARD_TABLE = 'vault_leaderboard';
+  const SUPABASE_READY = !SUPABASE_URL.includes('YOUR_PROJECT') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE');
+  const playerId = localStorage.getItem('vault_player_id') || (()=>{
+    const id = (crypto.randomUUID ? crypto.randomUUID() : 'p-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+    localStorage.setItem('vault_player_id', id); return id;
+  })();
+  let playerName = localStorage.getItem('vault_player_name') || '';
+
   const BASE_TECHS = [
     { key:'driggs', baseName:'ドリックス', name:'ドリックス', skillName:'伸身カサマツとび1回半ひねり', desc:'伸身カサマツとび1回半ひねり', diff:1, dScore:4.8, twists:1.5,
       runDur:1500, flightDur:980, landDur:540, runZone:0.16, flightZone:0.15, landZone:0.11 },
@@ -814,6 +878,102 @@
   const applicationName = document.getElementById('applicationName');
   const applicationStartBtn = document.getElementById('applicationStartBtn');
   const applicationLaterBtn = document.getElementById('applicationLaterBtn');
+
+  const playerNameInput = document.getElementById('playerNameInput');
+  const savePlayerNameBtn = document.getElementById('savePlayerNameBtn');
+  const refreshRankingBtn = document.getElementById('refreshRankingBtn');
+  const rankingList = document.getElementById('rankingList');
+  const rankingStatus = document.getElementById('rankingStatus');
+
+
+
+  function setRankingStatus(message, isError=false){
+    rankingStatus.textContent = message || '';
+    rankingStatus.style.color = isError ? 'var(--red-miss)' : '#8fa3e8';
+  }
+
+  function supabaseHeaders(prefer){
+    const h = {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json'
+    };
+    if(prefer) h['Prefer'] = prefer;
+    return h;
+  }
+
+  async function loadLeaderboard(){
+    if(!SUPABASE_READY){
+      rankingList.innerHTML = '<div class="ranking-empty">Supabase設定後に全ユーザーランキングが表示されます。</div>';
+      setRankingStatus('HTML内のSUPABASE_URLとANON_KEYを設定してください。');
+      return;
+    }
+    setRankingStatus('読み込み中...');
+    try{
+      const url = `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?select=player_id,player_name,best_score,skill_name,updated_at&order=best_score.desc,updated_at.asc&limit=10`;
+      const res = await fetch(url,{headers:supabaseHeaders()});
+      if(!res.ok) throw new Error(await res.text());
+      const rows = await res.json();
+      if(!rows.length){
+        rankingList.innerHTML = '<div class="ranking-empty">まだ記録がありません。</div>';
+      }else{
+        rankingList.innerHTML = rows.map((r,i)=>`
+          <div class="ranking-row ${r.player_id===playerId?'me':''}">
+            <div class="ranking-rank">${i+1}</div>
+            <div><div class="ranking-name">${escapeHtml(r.player_name)}</div><div class="ranking-skill">${escapeHtml(r.skill_name||'-')}</div></div>
+            <div class="ranking-score">${Number(r.best_score).toFixed(3)}</div>
+          </div>`).join('');
+      }
+      setRankingStatus('全ユーザー共通ランキング');
+    }catch(err){
+      console.error(err);
+      rankingList.innerHTML = '<div class="ranking-empty">ランキングを取得できませんでした。</div>';
+      setRankingStatus('通信またはSupabase設定を確認してください。',true);
+    }
+  }
+
+  async function submitLeaderboardScore(score, skillName){
+    if(!SUPABASE_READY || !playerName) return;
+    const rounded = Math.round(Number(score)*1000)/1000;
+    if(!Number.isFinite(rounded) || rounded < 0 || rounded > 16.1) return;
+    setRankingStatus('スコア送信中...');
+    try{
+      const query = `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?player_id=eq.${encodeURIComponent(playerId)}&select=best_score`;
+      const existingRes = await fetch(query,{headers:supabaseHeaders()});
+      if(!existingRes.ok) throw new Error(await existingRes.text());
+      const existing = await existingRes.json();
+      if(existing.length && Number(existing[0].best_score) >= rounded){
+        setRankingStatus('自己ベスト未更新');
+        await loadLeaderboard();
+        return;
+      }
+      const payload = [{
+        player_id: playerId,
+        player_name: playerName,
+        best_score: rounded,
+        skill_name: skillName || '-',
+        updated_at: new Date().toISOString()
+      }];
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?on_conflict=player_id`,{
+        method:'POST', headers:supabaseHeaders('resolution=merge-duplicates,return=minimal'), body:JSON.stringify(payload)
+      });
+      if(!res.ok) throw new Error(await res.text());
+      setRankingStatus('自己ベストを登録しました');
+      await loadLeaderboard();
+    }catch(err){
+      console.error(err);
+      setRankingStatus('ランキング送信に失敗しました。ゲームは続けられます。',true);
+    }
+  }
+
+  function savePlayerName(){
+    const name = (playerNameInput.value||'').trim().replace(/\s+/g,' ').slice(0,16);
+    if(!name){ setRankingStatus('プレイヤー名を入力してください。',true); return; }
+    playerName = name;
+    localStorage.setItem('vault_player_name',playerName);
+    playerNameInput.value = playerName;
+    setRankingStatus('プレイヤー名を保存しました');
+  }
 
   const TAKEOFF_TABLE = [
     [95, 0.0, ''],
@@ -1337,6 +1497,7 @@
 
     techUsed.textContent = `${currentTech.name}（${currentTech.skillName} / D${D.toFixed(1)}） ／ 試技 ${attemptCount}`;
     scoreBig.textContent = fmt(total, 3);
+    submitLeaderboardScore(total, currentTech.hidden ? secretTechName : currentTech.name);
 
     let title, color;
     if(isTripFail || landD.ded>=1.0){ title='FALL'; color='var(--red-miss)'; }
@@ -1420,6 +1581,13 @@
   applicationName.addEventListener('keydown', (e)=>{
     if(e.key === 'Enter') startApplicationAttempt();
   });
+
+
+  playerNameInput.value = playerName;
+  savePlayerNameBtn.addEventListener('click', savePlayerName);
+  playerNameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') savePlayerName(); });
+  refreshRankingBtn.addEventListener('click', loadLeaderboard);
+  loadLeaderboard();
 
   renderTechList();
   resetAttempt();
