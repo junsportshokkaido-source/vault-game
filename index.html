@@ -704,7 +704,7 @@
         <input id="playerNameInput" type="text" maxlength="16" placeholder="プレイヤー名" aria-label="ランキングに登録する名前">
         <button id="savePlayerNameBtn" type="button">保存</button>
       </div>
-      <div class="player-caption">全技共通・1人につき自己ベスト1件を登録します。</div>
+      <div class="player-caption">全技共通・プレイヤー名ごとに自己ベスト1件を保存します。</div>
     </div>
     <div class="leaderboard-box">
       <div class="leaderboard-head">
@@ -815,11 +815,15 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_wH2cLUadJKD3WQNk5uFWaA_MZVz9KV9';
   const LEADERBOARD_TABLE = 'vault_leaderboard';
   const SUPABASE_READY = !SUPABASE_URL.includes('YOUR_PROJECT') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE');
-  const playerId = localStorage.getItem('vault_player_id') || (()=>{
-    const id = (crypto.randomUUID ? crypto.randomUUID() : 'p-'+Date.now()+'-'+Math.random().toString(36).slice(2));
-    localStorage.setItem('vault_player_id', id); return id;
-  })();
   let playerName = localStorage.getItem('vault_player_name') || '';
+
+  function normalizePlayerKey(name){
+    return String(name || '')
+      .normalize('NFKC')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLocaleLowerCase('ja-JP');
+  }
 
   const BASE_TECHS = [
     { key:'driggs', baseName:'ドリックス', name:'ドリックス', skillName:'伸身カサマツとび1回半ひねり', desc:'伸身カサマツとび1回半ひねり', diff:1, dScore:4.8, twists:1.5,
@@ -910,7 +914,7 @@
     }
     setRankingStatus('読み込み中...');
     try{
-      const url = `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?select=player_id,player_name,best_score,skill_name,updated_at&order=best_score.desc,updated_at.asc&limit=10`;
+      const url = `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?select=player_key,player_name,best_score,skill_name,updated_at&order=best_score.desc,updated_at.asc&limit=10`;
       const res = await fetch(url,{headers:supabaseHeaders()});
       if(!res.ok) throw new Error(await res.text());
       const rows = await res.json();
@@ -918,13 +922,13 @@
         rankingList.innerHTML = '<div class="ranking-empty">まだ記録がありません。</div>';
       }else{
         rankingList.innerHTML = rows.map((r,i)=>`
-          <div class="ranking-row ${r.player_id===playerId?'me':''}">
+          <div class="ranking-row ${r.player_key===normalizePlayerKey(playerName)?'me':''}">
             <div class="ranking-rank">${i+1}</div>
             <div><div class="ranking-name">${escapeHtml(r.player_name)}</div><div class="ranking-skill">${escapeHtml(r.skill_name||'-')}</div></div>
             <div class="ranking-score">${Number(r.best_score).toFixed(3)}</div>
           </div>`).join('');
       }
-      setRankingStatus('全ユーザー共通ランキング');
+      setRankingStatus('プレイヤー名ごとの全体ランキング');
     }catch(err){
       console.error(err);
       rankingList.innerHTML = '<div class="ranking-empty">ランキングを取得できませんでした。</div>';
@@ -936,29 +940,37 @@
     if(!SUPABASE_READY || !playerName) return;
     const rounded = Math.round(Number(score)*1000)/1000;
     if(!Number.isFinite(rounded) || rounded < 0 || rounded > 16.1) return;
+
+    const playerKey = normalizePlayerKey(playerName);
+    if(!playerKey) return;
+
     setRankingStatus('スコア送信中...');
     try{
-      const query = `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?player_id=eq.${encodeURIComponent(playerId)}&select=best_score`;
+      const query = `${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?player_key=eq.${encodeURIComponent(playerKey)}&select=best_score`;
       const existingRes = await fetch(query,{headers:supabaseHeaders()});
       if(!existingRes.ok) throw new Error(await existingRes.text());
       const existing = await existingRes.json();
       if(existing.length && Number(existing[0].best_score) >= rounded){
-        setRankingStatus('自己ベスト未更新');
+        setRankingStatus('このプレイヤー名の自己ベストは更新されませんでした');
         await loadLeaderboard();
         return;
       }
+
       const payload = [{
-        player_id: playerId,
+        player_key: playerKey,
         player_name: playerName,
         best_score: rounded,
         skill_name: skillName || '-',
         updated_at: new Date().toISOString()
       }];
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?on_conflict=player_id`,{
-        method:'POST', headers:supabaseHeaders('resolution=merge-duplicates,return=minimal'), body:JSON.stringify(payload)
+
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${LEADERBOARD_TABLE}?on_conflict=player_key`,{
+        method:'POST',
+        headers:supabaseHeaders('resolution=merge-duplicates,return=minimal'),
+        body:JSON.stringify(payload)
       });
       if(!res.ok) throw new Error(await res.text());
-      setRankingStatus('自己ベストを登録しました');
+      setRankingStatus('プレイヤー名ごとの自己ベストを登録しました');
       await loadLeaderboard();
     }catch(err){
       console.error(err);
