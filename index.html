@@ -6,6 +6,7 @@
 <title>跳馬 着地ゲーム</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4274468752520386" crossorigin="anonymous"></script>
 <style>
   :root{
     --navy-deep:#0b1530;
@@ -758,6 +759,9 @@
       <div class="ad-label">ADVERTISEMENT</div>
       <ins class="adsbygoogle"
            id="gameAd"
+           style="display:block"
+           data-ad-client="ca-pub-4274468752520386"
+           data-ad-slot="9929885939"
            data-ad-format="auto"
            data-full-width-responsive="true"></ins>
     </div>
@@ -853,41 +857,19 @@
 <script>
 (function(){
 
-  // ===== AdSense設定 =====
-  // AdSenseの「広告」→「広告ユニットごと」→「ディスプレイ広告」で作成した値に置き換えてください。
-  const ADSENSE_CLIENT = 'ca-pub-4274468752520386';
-  const ADSENSE_SLOT = '9929885939';
+  // ===== AdSense: ゲーム画面で初回のみ広告を初期化 =====
   let gameAdInitialized = false;
 
   function initGameAd(){
     if(gameAdInitialized) return;
-    if(ADSENSE_CLIENT.includes('REPLACE') || ADSENSE_SLOT.includes('REPLACE')){
-      console.info('AdSense: ADSENSE_CLIENT / ADSENSE_SLOT を設定するとゲーム中広告が有効になります。');
-      return;
-    }
-
     const ad = document.getElementById('gameAd');
     if(!ad) return;
-
     gameAdInitialized = true;
-    ad.setAttribute('data-ad-client', ADSENSE_CLIENT);
-    ad.setAttribute('data-ad-slot', ADSENSE_SLOT);
-
-    const existing = document.querySelector('script[data-vault-adsense="1"]');
-    if(existing){
-      try{ (window.adsbygoogle = window.adsbygoogle || []).push({}); }catch(err){ console.error(err); }
-      return;
+    try{
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+    }catch(err){
+      console.error('AdSense initialization failed:', err);
     }
-
-    const script = document.createElement('script');
-    script.async = true;
-    script.crossOrigin = 'anonymous';
-    script.dataset.vaultAdsense = '1';
-    script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ADSENSE_CLIENT);
-    script.onload = ()=>{
-      try{ (window.adsbygoogle = window.adsbygoogle || []).push({}); }catch(err){ console.error(err); }
-    };
-    document.head.appendChild(script);
   }
 
   // Supabase設定：プロジェクト作成後に2か所を書き換えてください。
