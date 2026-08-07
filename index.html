@@ -157,7 +157,41 @@
   .rename-secret:active{transform:scale(0.97);}
 
   /* ---------- GAME ---------- */
-  #gameScreen{display:none;}
+  #gameScreen{display:none; position:relative;}
+
+  /* ---------- ADSENSE: GAME SCREEN ONLY ----------
+     ゲーム操作領域から十分に離すため、通常時はゲーム画面の上方に配置。
+     短い画面では通常フローに切り替えてスクロール可能にします。 */
+  #gameAdWrap{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:calc(100% + 150px);
+    width:100%;
+    min-height:50px;
+    text-align:center;
+    z-index:1;
+  }
+  #gameAdWrap .ad-label{
+    margin:0 0 4px;
+    font-size:9px;
+    letter-spacing:1px;
+    color:#6f82c5;
+  }
+  #gameAd{
+    display:block;
+    width:100%;
+    min-height:50px;
+  }
+
+  @media (max-height:700px){
+    body{align-items:flex-start;}
+    #app{padding-top:18px;}
+    #gameAdWrap{
+      position:static;
+      margin-bottom:150px;
+    }
+  }
   #hud{
     display:flex;
     justify-content:space-between;
@@ -719,6 +753,15 @@
 
   <!-- GAME -->
   <div id="gameScreen">
+    <!-- AdSense: ゲーム中のみ表示。IDは下部のADSENSE設定で指定してください。 -->
+    <div id="gameAdWrap" aria-label="広告">
+      <div class="ad-label">ADVERTISEMENT</div>
+      <ins class="adsbygoogle"
+           id="gameAd"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+    </div>
+
     <div id="hud">
       <div>技：<b id="techNameHud">-</b></div>
       <div>試技 <b id="attemptCount">1</b></div>
@@ -809,6 +852,43 @@
 
 <script>
 (function(){
+
+  // ===== AdSense設定 =====
+  // AdSenseの「広告」→「広告ユニットごと」→「ディスプレイ広告」で作成した値に置き換えてください。
+  const ADSENSE_CLIENT = 'ca-pub-4274468752520386';
+  const ADSENSE_SLOT = '9929885939';
+  let gameAdInitialized = false;
+
+  function initGameAd(){
+    if(gameAdInitialized) return;
+    if(ADSENSE_CLIENT.includes('REPLACE') || ADSENSE_SLOT.includes('REPLACE')){
+      console.info('AdSense: ADSENSE_CLIENT / ADSENSE_SLOT を設定するとゲーム中広告が有効になります。');
+      return;
+    }
+
+    const ad = document.getElementById('gameAd');
+    if(!ad) return;
+
+    gameAdInitialized = true;
+    ad.setAttribute('data-ad-client', ADSENSE_CLIENT);
+    ad.setAttribute('data-ad-slot', ADSENSE_SLOT);
+
+    const existing = document.querySelector('script[data-vault-adsense="1"]');
+    if(existing){
+      try{ (window.adsbygoogle = window.adsbygoogle || []).push({}); }catch(err){ console.error(err); }
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.dataset.vaultAdsense = '1';
+    script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ADSENSE_CLIENT);
+    script.onload = ()=>{
+      try{ (window.adsbygoogle = window.adsbygoogle || []).push({}); }catch(err){ console.error(err); }
+    };
+    document.head.appendChild(script);
+  }
 
   // Supabase設定：プロジェクト作成後に2か所を書き換えてください。
   const SUPABASE_URL = 'https://ooftgejxficdjntkpsou.supabase.co';
@@ -1169,6 +1249,7 @@
     titleScreen.style.display='none';
     resultScreen.style.display='none';
     gameScreen.style.display='block';
+    initGameAd();
     geo = layoutStage();
     resetAttempt();
   }
